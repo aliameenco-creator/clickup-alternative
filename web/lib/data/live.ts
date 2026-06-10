@@ -75,14 +75,20 @@ export interface LiveDeal {
   stage: string;
 }
 
-export async function getWork(): Promise<{ tasks: LiveTask[]; deals: LiveDeal[] }> {
-  const empty = { tasks: [], deals: [] };
+export interface LiveClient {
+  id: string;
+  name: string;
+}
+
+export async function getWork(): Promise<{ tasks: LiveTask[]; deals: LiveDeal[]; clients: LiveClient[] }> {
+  const empty = { tasks: [], deals: [], clients: [] };
   if (!isSupabaseConfigured()) return empty;
   try {
     const s = await createClient();
-    const [t, d] = await Promise.all([
+    const [t, d, cl] = await Promise.all([
       s.from("tasks").select("id, title, status, assignee:profiles(full_name)").order("created_at"),
       s.from("deals").select("id, stage, value, client:clients(name)").order("value", { ascending: false }),
+      s.from("clients").select("id, name").order("name"),
     ]);
     const tasks: LiveTask[] = ((t.data ?? []) as any[]).map((r) => ({
       id: r.id,
@@ -97,7 +103,8 @@ export async function getWork(): Promise<{ tasks: LiveTask[]; deals: LiveDeal[] 
       value: money(Number(r.value ?? 0)),
       stage: r.stage,
     }));
-    return { tasks, deals };
+    const clients: LiveClient[] = ((cl.data ?? []) as any[]).map((r) => ({ id: r.id, name: r.name }));
+    return { tasks, deals, clients };
   } catch {
     return empty;
   }
@@ -453,6 +460,181 @@ export async function getAiBriefing(): Promise<{ items: BriefingItem[]; activity
     ];
     const activity = ((recentAct.data ?? []) as any[]).map((a) => a.summary);
     return { items, activity };
+  } catch {
+    return empty;
+  }
+}
+
+/* AI query history ----------------------------------------------------------- */
+
+export interface AiQueryRow {
+  id: string;
+  question: string;
+  answer: string;
+  asked_at: string;
+}
+
+export async function getAiHistory(): Promise<{ rows: AiQueryRow[] }> {
+  if (!isSupabaseConfigured()) return { rows: [] };
+  try {
+    const s = await createClient();
+    const { data } = await s
+      .from("ai_queries")
+      .select("id, question, answer, created_at")
+      .order("created_at", { ascending: false })
+      .limit(8);
+    const rows: AiQueryRow[] = ((data ?? []) as any[]).map((r) => ({
+      id: r.id,
+      question: r.question ?? "",
+      answer: r.answer ?? "",
+      asked_at: new Date(r.created_at).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    }));
+    return { rows };
+  } catch {
+    return { rows: [] };
+  }
+}
+
+/* My clock state (Time screen) ------------------------------------------------ */
+
+export async function getMyClockState(): Promise<{ clockedIn: boolean; since: string | null }> {
+  const empty = { clockedIn: false, since: null };
+  if (!isSupabaseConfigured()) return empty;
+  try {
+    const s = await createClient();
+    const {
+      data: { user },
+    } = await s.auth.getUser();
+    if (!user) return empty;
+    const { data: emp } = await s.from("employees").select("id").eq("profile_id", user.id).maybeSingle();
+    if (!emp) return empty;
+    const { data: open } = await s
+      .from("time_entries")
+      .select("clock_in")
+      .eq("employee_id", emp.id)
+      .is("clock_out", null)
+      .maybeSingle();
+    return { clockedIn: Boolean(open), since: open ? timeLabel(open.clock_in) : null };
+  } catch {
+    return empty;
+  }
+}
+
+/* People: joiners and leavers -------------------------------------------------- */
+
+export interface MovementRow {
+  id: string;
+  name: string;
+  meta: string;
+  badge: string;
+  tone: Tone;
+}
+
+export async function getPeopleMovement(): Promise<{ rows: MovementRow[]; live: boolean }> {
+  if (!isSupabaseConfigured()) return { rows: [], live: false };
+  try {
+    const s = await createClient();
+    const { data } = await s
+      .from("employees")
+      .select("id, full_name, job_title, status, start_date, end_date, created_at")
+      .order("created_at", { ascending: false });
+    const all = (data ?? []) as any[];
+    const leavers = all.filter((r) => r.status === "offboarding" || r.end_date);
+    const joiners = all.filter((r) => r.status !== "offboarding" && !r.end_date).slice(0, 4);
+    const rows: MovementRow[] = [
+      ...joiners.map((r) => ({
+        id: r.id,
+        name: r.full_name ?? "—",
+        meta: `${r.job_title ?? "—"} · joined ${dateLabel(r.start_date ?? r.created_at)}`,
+        badge: r.status === "on_leave" ? "On leave" : "Joined",
+        tone: (r.status === "on_leave" ? "warn" : "success") as Tone,
+      })),
+      ...leavers.slice(0, 3).map((r) => ({
+        id: r.id,
+        name: r.full_name ?? "—",
+        meta: `${r.job_title ?? "—"} · leaving${r.end_date ? ` ${dateLabel(r.end_date)}` : ""} · equipment return flagged`,
+        badge: "Offboarding",
+        tone: "danger" as Tone,
+      })),
+    ];
+    return { rows, live: true };
+  } catch {
+    return { rows: [], live: false };
+  }
+}
+
+/* CEO Space --------------------------------------------------------------------- */
+
+export interface CeoNoteRow {
+  id: string;
+  title: string;
+  body: string;
+  created: string;
+}
+export interface AccessRow {
+  profile_id: string;
+  full_name: string;
+  role: string;
+  status: string;
+}
+
+export async function getCeoSpace(): Promise<{
+  stats: DashboardStat[];
+  notes: CeoNoteRow[];
+  access: AccessRow[];
+}> {
+  const empty = { stats: [], notes: [], access: [] };
+  if (!isSupabaseConfigured()) return empty;
+  try {
+    const s = await createClient();
+    const [inv, payroll, exp, notes, profiles] = await Promise.all([
+      s.from("invoices").select("amount, status"),
+      s.from("payroll").select("base_salary"),
+      s.from("expenses").select("amount").eq("status", "Approved"),
+      s.from("ceo_notes").select("id, title, body, created_at").order("created_at", { ascending: false }),
+      s.from("profiles").select("id, full_name, role, status").order("created_at"),
+    ]);
+
+    const invoices = (inv.data ?? []) as any[];
+    const revenue = invoices.filter((r) => r.status === "Paid").reduce((x, r) => x + Number(r.amount), 0);
+    const outstanding = invoices
+      .filter((r) => r.status === "Sent" || r.status === "Overdue")
+      .reduce((x, r) => x + Number(r.amount), 0);
+    const payrollCost = ((payroll.data ?? []) as any[]).reduce((x, r) => x + Number(r.base_salary ?? 0), 0);
+    const approvedExp = ((exp.data ?? []) as any[]).reduce((x, r) => x + Number(r.amount), 0);
+    const margin = revenue - payrollCost - approvedExp;
+
+    const stats: DashboardStat[] = [
+      { label: "Revenue (paid)", value: money(revenue), trend: "Collected" },
+      { label: "Payroll cost", value: money(payrollCost), trend: "Monthly", trend_tone: "neutral" },
+      { label: "Approved expenses", value: money(approvedExp), trend: "Spent", trend_tone: "neutral" },
+      {
+        label: "Margin",
+        value: money(margin),
+        trend: margin >= 0 ? "Positive" : "Negative",
+        trend_tone: margin >= 0 ? undefined : "danger",
+      },
+      { label: "Outstanding", value: money(outstanding), trend: "Awaiting payment", trend_tone: "warn" },
+    ];
+
+    const noteRows: CeoNoteRow[] = ((notes.data ?? []) as any[]).map((r) => ({
+      id: r.id,
+      title: r.title ?? "Untitled",
+      body: r.body ?? "",
+      created: dateLabel(r.created_at),
+    }));
+    const access: AccessRow[] = ((profiles.data ?? []) as any[]).map((r) => ({
+      profile_id: r.id,
+      full_name: r.full_name ?? "—",
+      role: r.role,
+      status: r.status,
+    }));
+    return { stats, notes: noteRows, access };
   } catch {
     return empty;
   }

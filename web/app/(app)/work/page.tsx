@@ -1,4 +1,4 @@
-import { AddTask, TaskMover } from "@/components/actions";
+import { AddClient, AddDeal, AddTask, DealMover, TaskMover } from "@/components/actions";
 import { Pill, ScreenHead } from "@/components/ui";
 import { getWork } from "@/lib/data/live";
 
@@ -11,7 +11,7 @@ const ACCENT: Record<string, string> = {
 };
 
 export default async function WorkPage() {
-  const { tasks, deals } = await getWork();
+  const { tasks, deals, clients } = await getWork();
   const openCount = tasks.filter((t) => t.status !== "Done").length;
 
   return (
@@ -64,7 +64,11 @@ export default async function WorkPage() {
         <div className="card-head">
           <div>
             <h3>CRM pipeline</h3>
-            <p>Clients, deals, value, and stage.</p>
+            <p>Add clients and deals, then move each deal along the pipeline.</p>
+          </div>
+          <div className="actions">
+            <AddClient />
+            <AddDeal clients={clients} />
           </div>
         </div>
         <div className="pipeline">
@@ -78,8 +82,10 @@ export default async function WorkPage() {
                 {items.map((d) => (
                   <div key={d.id} className="deal">
                     <strong>{d.name}</strong>
-                    <div className="meta">{d.note}</div>
                     <div className="value">{d.value}</div>
+                    <div style={{ marginTop: 6 }}>
+                      <DealMover id={d.id} stage={d.stage} />
+                    </div>
                   </div>
                 ))}
               </div>

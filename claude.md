@@ -5,9 +5,9 @@
 **Working product name:** Helm (placeholder, change freely)
 **One line:** The single command center a business owner uses to run people, work, money, and equipment, with a web app for the owner and an Android app for the team, all on one shared backend.
 **Owner:** Ali Amin (Remotely Available)
-**Version:** 0.3.1
-**Status:** Scoping
-**Last updated:** 2026-06-09
+**Version:** 0.3.2
+**Status:** Building
+**Last updated:** 2026-06-10
 
 ---
 
@@ -31,6 +31,7 @@ This is a living spec, not a one-time plan. Treat it like the project's brain.
 | 2026-06-09 | 0.2.0 | Added Communication module (Slack-style chat), three-role model (CEO, HR, Member), company-email join with approval and tenant isolation, and the private CEO Space. |
 | 2026-06-09 | 0.3.0 | Added online presence, anyone-to-anyone DMs and unlimited channels, salary visibility model (employee sees own last payslip; CEO and HR run payroll; overall expenses CEO-only), SOPs and onboarding docs, and a spec for how the AI stays current. |
 | 2026-06-09 | 0.3.1 | Locked auth to closed invite-only: public signup off, email and password only, no OAuth. CEO seeded once, employees join by invite. Domain self-signup moved to the backlog as a future option. |
+| 2026-06-10 | 0.3.2 | Web app made fully functional end to end: one-to-one DMs and app-wide live presence; working "ask your business" AI (deterministic, role-scoped, logged to ai_queries); CEO Space live (financials, private notes, grant/revoke HR, deactivate accounts); CRM add client/deal + pipeline moves; create invoices + status changes + log expenses; clock in/out, request leave, schedule meetings; live joiners/leavers; topbar quick-search and real online count; all key actions write to the activity feed. Verified by a 20-check browser e2e suite (scripts/e2e-smoke.mjs). |
 
 ---
 

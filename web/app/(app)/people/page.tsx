@@ -1,5 +1,6 @@
 import InviteMember from "@/components/InviteMember";
 import { Avatar, Pill, ScreenHead } from "@/components/ui";
+import { getPeopleMovement } from "@/lib/data/live";
 import { getMembers } from "@/lib/data/people";
 import { employees, onboarding } from "@/lib/seed";
 import type { Tone } from "@/lib/types";
@@ -17,7 +18,8 @@ function statusMeta(status: string) {
 }
 
 export default async function PeoplePage() {
-  const { members, live } = await getMembers();
+  const [{ members, live }, movement] = await Promise.all([getMembers(), getPeopleMovement()]);
+  const movementRows = movement.live ? movement.rows : onboarding;
 
   return (
     <section className="screen">
@@ -113,11 +115,11 @@ export default async function PeoplePage() {
           <div className="card-head">
             <div>
               <h3>Joiners and leavers</h3>
-              <p>Access, docs, SOPs, payroll, and equipment are tied together.</p>
+              <p>{movement.live ? "Live from your employee records." : "Access, docs, SOPs, payroll, and equipment are tied together."}</p>
             </div>
           </div>
           <div className="list">
-            {onboarding.map((o) => (
+            {movementRows.map((o) => (
               <div key={o.id} className="row">
                 <Avatar name={o.name.split(" ").slice(0, 2).join(" ")} />
                 <div className="grow">

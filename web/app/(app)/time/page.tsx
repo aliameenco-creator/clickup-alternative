@@ -1,6 +1,6 @@
-import { Decision } from "@/components/actions";
+import { ClockButton, Decision, RequestLeave, ScheduleMeeting } from "@/components/actions";
 import { Avatar, Pill, ScreenHead, StatCard } from "@/components/ui";
-import { getTime } from "@/lib/data/live";
+import { getMyClockState, getTime } from "@/lib/data/live";
 import type { Tone } from "@/lib/types";
 
 const LEAVE_TONE: Record<string, Tone> = {
@@ -10,18 +10,18 @@ const LEAVE_TONE: Record<string, Tone> = {
 };
 
 export default async function TimePage() {
-  const { meetings, leave, stats } = await getTime();
+  const [{ meetings, leave, stats }, clock] = await Promise.all([getTime(), getMyClockState()]);
 
   return (
     <section className="screen">
       <ScreenHead
         eyebrow="Time and Meetings"
         title="Attendance, leave, and meetings."
-        sub="Approve or reject leave requests; see today's meetings — all live from your database."
+        sub="Clock in and out, request leave, schedule meetings, and approve requests — all live from your database."
         status={
           <>
             <Pill tone="success">Live</Pill>
-            <Pill tone="lav">{meetings.length} meetings</Pill>
+            <ClockButton clockedIn={clock.clockedIn} since={clock.since} />
           </>
         }
       />
@@ -37,8 +37,9 @@ export default async function TimePage() {
           <div className="card-head">
             <div>
               <h3>Leave requests</h3>
-              <p>Approve or reject time-off requests.</p>
+              <p>Request time off, or approve and reject requests.</p>
             </div>
+            <RequestLeave />
           </div>
           <div className="list">
             {leave.map((l) => (
@@ -65,8 +66,9 @@ export default async function TimePage() {
           <div className="card-head">
             <div>
               <h3>Meeting calendar</h3>
-              <p>Today&apos;s internal and client meetings.</p>
+              <p>Internal and client meetings.</p>
             </div>
+            <ScheduleMeeting />
           </div>
           <div className="list">
             {meetings.map((m) => (
