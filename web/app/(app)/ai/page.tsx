@@ -1,15 +1,19 @@
-import { AiBar, Pill, ScreenHead } from "@/components/ui";
-import { getAiBriefing } from "@/lib/data/live";
+import AskAi from "@/components/AskAi";
+import { Pill, ScreenHead } from "@/components/ui";
+import { getAiBriefing, getAiHistory } from "@/lib/data/live";
 
 export default async function AiPage() {
-  const { items, activity } = await getAiBriefing();
+  const [{ items, activity }, { rows: history }] = await Promise.all([
+    getAiBriefing(),
+    getAiHistory(),
+  ]);
 
   return (
     <section className="screen">
       <ScreenHead
         eyebrow="AI Assistant"
-        title="Your business, summarized from live data."
-        sub="This briefing is generated right now by reading your live database — counts, overdue items, pending approvals, and the activity feed. No stale snapshots."
+        title="Ask your business — answered from live data."
+        sub="Every answer is computed right now by reading your live database with your role's permissions. Nothing is cached or stale, and a Member's AI only sees their own slice."
         status={
           <>
             <Pill tone="success">Live read</Pill>
@@ -18,11 +22,7 @@ export default async function AiPage() {
         }
       />
 
-      <AiBar
-        text="“What changed, what needs a decision, and what's at risk right now?”"
-        action="Refresh"
-        style={{ marginBottom: 20 }}
-      />
+      <AskAi />
 
       <div className="grid-2">
         <div className="card">
@@ -69,6 +69,31 @@ export default async function AiPage() {
             ))}
             {activity.length === 0 && <div className="muted">No activity logged yet.</div>}
           </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 20 }}>
+        <div className="card-head">
+          <div>
+            <h3>Your recent questions</h3>
+            <p>Every ask is logged to ai_queries with the answer it got.</p>
+          </div>
+          <Pill tone="lav">{history.length} logged</Pill>
+        </div>
+        <div className="list">
+          {history.map((q) => (
+            <div key={q.id} className="row">
+              <div className="module-icon" style={{ margin: 0 }}>
+                ?
+              </div>
+              <div className="grow">
+                <div className="name">{q.question}</div>
+                <div className="meta" style={{ whiteSpace: "pre-wrap" }}>{q.answer}</div>
+              </div>
+              <span className="meta">{q.asked_at}</span>
+            </div>
+          ))}
+          {history.length === 0 && <div className="muted">Nothing asked yet — try a question above.</div>}
         </div>
       </div>
     </section>

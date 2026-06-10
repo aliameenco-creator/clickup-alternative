@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { personBadge } from "@/lib/format";
 import type { DashboardStat, Tone } from "@/lib/types";
@@ -85,17 +86,22 @@ export function ScreenHead({
 export function AiBar({
   text,
   action = "Ask AI",
+  href = "/ai",
   style,
 }: {
   text: string;
   action?: string;
+  /** Where the action button goes — the live AI screen by default. */
+  href?: string;
   style?: React.CSSProperties;
 }) {
   return (
     <div className="ai-bar" style={style}>
       <div className="orb" />
       <div className="ai-text">{text}</div>
-      <button className="btn primary">{action}</button>
+      <Link href={href} className="btn primary">
+        {action}
+      </Link>
     </div>
   );
 }

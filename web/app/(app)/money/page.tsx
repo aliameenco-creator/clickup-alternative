@@ -1,6 +1,7 @@
-import { Decision } from "@/components/actions";
+import { AddExpense, CreateInvoice, Decision, InvoiceStatusControl } from "@/components/actions";
 import { Avatar, Pill, ScreenHead, StatCard } from "@/components/ui";
-import { getMoney } from "@/lib/data/live";
+import { getMoney, getWork } from "@/lib/data/live";
+import { getCurrentUser } from "@/lib/session";
 import type { Tone } from "@/lib/types";
 
 const INVOICE_TONE: Record<string, Tone> = {
@@ -11,7 +12,12 @@ const INVOICE_TONE: Record<string, Tone> = {
 };
 
 export default async function MoneyPage() {
-  const { invoices, expenses, stats } = await getMoney();
+  const [{ invoices, expenses, stats }, { clients }, user] = await Promise.all([
+    getMoney(),
+    getWork(),
+    getCurrentUser(),
+  ]);
+  const isCeo = user.role === "CEO";
 
   return (
     <section className="screen">
@@ -38,8 +44,9 @@ export default async function MoneyPage() {
           <div className="card-head">
             <div>
               <h3>Invoices</h3>
-              <p>Draft, sent, paid, and overdue.</p>
+              <p>{isCeo ? "Create invoices and change their status — saved live." : "Draft, sent, paid, and overdue (view only)."}</p>
             </div>
+            {isCeo && <CreateInvoice clients={clients} />}
           </div>
           <table>
             <thead>
@@ -58,7 +65,11 @@ export default async function MoneyPage() {
                   <td>{inv.client}</td>
                   <td>{inv.amount}</td>
                   <td>
-                    <Pill tone={INVOICE_TONE[inv.status] ?? "lav"}>{inv.status}</Pill>
+                    {isCeo ? (
+                      <InvoiceStatusControl id={inv.id} status={inv.status} />
+                    ) : (
+                      <Pill tone={INVOICE_TONE[inv.status] ?? "lav"}>{inv.status}</Pill>
+                    )}
                   </td>
                   <td>{inv.owner}</td>
                 </tr>
@@ -78,6 +89,7 @@ export default async function MoneyPage() {
               <h3>Expense approvals</h3>
               <p>Members submit; CEO/HR approve or reject.</p>
             </div>
+            <AddExpense />
           </div>
           <div className="list">
             {expenses.map((x) => (
